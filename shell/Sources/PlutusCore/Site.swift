@@ -16,9 +16,10 @@ public enum Site {
     public enum Kind: Equatable, Sendable {
         /// Shown in the window.
         case inside
-        /// Handed to the default browser (or the system's app for the scheme).
+        /// Handed to the default browser (`http`, `https`) or the mail app (`mailto`).
         case outside
-        /// Nothing to do (`javascript:`, no URL).
+        /// Nothing to do: `javascript:`, no URL, and every other scheme (`file:`, `smb:`, app schemes…; Gaia
+        /// RFC-015 §5, SEC-08: a page must not make the Mac open them).
         case ignore
     }
 
@@ -31,12 +32,15 @@ public enum Site {
             return .inside
         case "blob":
             // blob:http://127.0.0.1:8080/<uuid>: the origin is what follows "blob:".
+            // A foreign blob cannot be opened anywhere else either (RFC-015 §5).
             let inner = url.absoluteString.dropFirst("blob:".count)
-            return classify(URL(string: String(inner))) == .inside ? .inside : .outside
+            return classify(URL(string: String(inner))) == .inside ? .inside : .ignore
         case "http":
             return url.host == host && url.port == port ? .inside : .outside
-        default:
+        case "https", "mailto":
             return .outside
+        default:
+            return .ignore
         }
     }
 }

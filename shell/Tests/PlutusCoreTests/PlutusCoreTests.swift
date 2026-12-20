@@ -37,7 +37,24 @@ final class SiteTests: XCTestCase {
         XCTAssertEqual(Site.classify(u("javascript:void(0)")), .ignore)
         XCTAssertEqual(Site.classify(nil), .ignore)
     }
-    func testS9ForeignBlob() { XCTAssertEqual(Site.classify(u("blob:https://example.com/x")), .outside) }
+    // Gaia RFC-015 §5 (SEC-08): only http, https and mailto leave the window; a foreign blob and every other
+    // scheme are ignored.
+    func testS9ForeignBlob() { XCTAssertEqual(Site.classify(u("blob:https://example.com/x")), .ignore) }
+    func testS11OtherSchemesIgnored() {
+        for s in [
+            "file:///etc/passwd", "smb://server/share", "afp://server/x", "ftp://example.com/x",
+            "x-apple.systempreferences:com.apple.preference.security", "facetime://a@b.c", "tel:123",
+            "sms:123", "ssh://host", "vnc://host", "itms-services://?action=download-manifest",
+            "zoommtg://x", "FILE:///tmp/x",
+        ] {
+            XCTAssertEqual(Site.classify(u(s)), .ignore, s)
+        }
+    }
+    func testS12OutsideSchemesCaseInsensitive() {
+        for s in ["HTTPS://example.com/", "MailTo:a@b.c", "HTTP://example.com/"] {
+            XCTAssertEqual(Site.classify(u(s)), .outside, s)
+        }
+    }
     func testS10Home() {
         XCTAssertEqual(Site.home.absoluteString, "http://127.0.0.1:8080/")
         XCTAssertEqual(Site.classify(Site.home), .inside)
