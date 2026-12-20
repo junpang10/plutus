@@ -1,0 +1,2 @@
+# Build output that gaia pack takes into the package (build.sh lays it out here).
+/target/

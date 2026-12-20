@@ -1,0 +1,3 @@
+# SwiftPM's default build directory; build.sh and [deploy] use ../target/shell-build instead, and
+# build.sh refuses to run while this exists (gaia pack cannot list its links).
+/.build/

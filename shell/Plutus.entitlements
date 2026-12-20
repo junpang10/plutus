@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- No App Sandbox (spec docs/specs/g6-07-plutus-app.md §3.10): Plutus is signed ad hoc, so its designated
+     requirement is each build's cdhash; a sandbox container belongs to the build that made it, and after the next
+     package macOS asks for, or refuses, access to it, losing the sign-in and the window position at every upgrade.
+     The hardened runtime is on (build.sh). With a Developer ID signature (the release stage) it can be turned on
+     with exactly these:
+       com.apple.security.app-sandbox                     true
+       com.apple.security.network.client                  true  (127.0.0.1:8080)
+       com.apple.security.files.user-selected.read-only   true  (the file chosen for an import)
+       com.apple.security.files.downloads.read-write      true  (exports into Downloads) -->
+<plist version="1.0">
+<dict/>
+</plist>

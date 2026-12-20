@@ -1,0 +1,14 @@
+# The pinned upstream of the wealthfolio package (Gaia RFC-006 §5.1, spec
+# docs/specs/g6-01-wealthfolio-package.md). build.sh clones `repo` at tag
+# v<version> and refuses anything whose HEAD is not `commit`
+# (upstream_commit_mismatch). `gaia pack wealthfolio` checks that version
+# and commit here equal [package.upstream] in gaia-service.toml
+# (pack_upstream_mismatch). Rust, Node and pnpm versions are not written
+# here: they come from rust-toolchain.toml, .node-version and package.json's
+# packageManager at that commit. node_sha256 is the SHA-256 of
+# node-v<.node-version>-darwin-arm64.tar.gz from nodejs.org's SHASUMS256.txt
+# (Node 24.22.2, read 2026-11-26); a new .node-version needs a new one.
+version = "3.14.0"
+commit = "f6b68c2515c666d6e576215373118621af8c91e0"
+repo = "https://github.com/wealthfolio/wealthfolio"
+node_sha256 = "aa9549349e47dffaa42dcf95d6e06ade8c4bdafc980979883b88767670df385a"
