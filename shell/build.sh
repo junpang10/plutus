@@ -120,7 +120,7 @@ check "B1 no symbolic links (gaia pack follows them)" '[ -z "$(/usr/bin/find "$A
 check "B2 Info.plist" '/usr/bin/plutil -lint -s "$C/Info.plist" && [ "$(plist CFBundleIdentifier)" = "$ID" ] && [ "$(plist CFBundleName)" = "$NAME" ] && [ "$(plist CFBundleVersion)" = "$BUILD" ]'
 check "B3 upstream.toml as in the repository" '/usr/bin/cmp -s "$pkg/upstream.toml" "$C/Resources/upstream.toml"'
 about=$("$C/MacOS/Plutus" --print-about en || true)
-check "B4 About from upstream.toml" 'case "$about" in *"Forked from Wealthfolio"*"$VERSION"*"${COMMIT:0:12}"*"AGPL-3.0"*"Teymz Inc."*) true ;; *) false ;; esac'
+check "B4 About from upstream.toml" 'case "$about" in *"Forked from Wealthfolio"*"$VERSION"*"${COMMIT:0:12}"*"AGPL-3.0"*"github.com/junpang10/plutus"*"Teymz Inc."*) true ;; *) false ;; esac'
 others=$(/usr/bin/otool -L "$C/MacOS/Plutus" | /usr/bin/tail -n +2 | /usr/bin/awk '{print $1}' | grep -v -e '^/usr/lib/' -e '^/System/' || true)
 check "B5 links only /usr/lib and /System" '[ -z "$others" ]'
 # --verbose=2: plain -dv prints no Authority= lines.

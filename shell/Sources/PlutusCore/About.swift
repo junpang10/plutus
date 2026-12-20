@@ -51,7 +51,8 @@ public enum About {
         return [
             "Forked from \(linkText)",
             upstream,
-            l.pick("许可证 AGPL-3.0；源码随包在 source/ 里", "Licence AGPL-3.0; the source is in source/ of the package"),
+            l.pick("许可证 AGPL-3.0；源码在 github.com/junpang10/plutus，也随包在 source/ 里",
+                   "Licence AGPL-3.0; source at github.com/junpang10/plutus and in source/ of the package"),
             "Wealthfolio is a trademark of Teymz Inc.",
         ]
     }

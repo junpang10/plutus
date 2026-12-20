@@ -83,7 +83,7 @@ final class AboutTests: XCTestCase {
         XCTAssertEqual(About.lines(try repo(), .zh), [
             "Forked from Wealthfolio",
             "上游版本 3.14.0（提交 f6b68c2515c6）",
-            "许可证 AGPL-3.0；源码随包在 source/ 里",
+            "许可证 AGPL-3.0；源码在 github.com/junpang10/plutus，也随包在 source/ 里",
             "Wealthfolio is a trademark of Teymz Inc.",
         ])
     }
@@ -91,7 +91,7 @@ final class AboutTests: XCTestCase {
         XCTAssertEqual(About.lines(try repo(), .en), [
             "Forked from Wealthfolio",
             "Upstream version 3.14.0 (commit f6b68c2515c6)",
-            "Licence AGPL-3.0; the source is in source/ of the package",
+            "Licence AGPL-3.0; source at github.com/junpang10/plutus and in source/ of the package",
             "Wealthfolio is a trademark of Teymz Inc.",
         ])
     }

@@ -5,8 +5,13 @@ import Foundation
 public enum Site {
     public static let host = "127.0.0.1"
     public static let port = 8080
-    public static let home = URL(string: "http://127.0.0.1:8080/")!
-    public static let health = URL(string: "http://127.0.0.1:8080/api/v1/healthz")!
+    /// Every address below is made from `host` and `port`, so the dev build's one edit of `port` moves them all
+    /// (shell/build.sh --dev; spec G13-04).
+    public static let origin = "http://\(host):\(port)"
+    public static let home = URL(string: "\(origin)/")!
+    public static let health = URL(string: "\(origin)/api/v1/healthz")!
+    /// Upstream's update check (Gaia RFC-013 §6), blocked in the window by `UpdateCheck`.
+    public static let checkUpdate = URL(string: "\(origin)/api/v1/app/check-update")!
 
     public enum Kind: Equatable, Sendable {
         /// Shown in the window.

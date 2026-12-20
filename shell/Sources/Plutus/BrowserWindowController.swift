@@ -1,4 +1,5 @@
 import AppKit
+import os
 import PlutusCore
 import WebKit
 
@@ -25,6 +26,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         return URLSession(configuration: c)
     }()
     private let bridge = Bridge()
+    /// Spec G13-04: no page loads before the update-check rule is in place (or failed to compile).
+    private var rulesSettled = false
+    private var queued: URL?
+    private static let log = Logger(subsystem: "local.gaia.Plutus", category: "rules")
 
     init(lang: Lang) {
         self.lang = lang
@@ -81,6 +86,28 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
             if self.isShown { self.toast.show(Text.saveFailed(why, lang), reveal: nil) } else { self.pending.failed(why) }
         }
         load(Site.home)
+        installRules()
+    }
+
+    /// Gaia RFC-013 §6: block upstream's update check, then load what was asked for. A rule that does not compile
+    /// never keeps the page from loading: one line to the system log, and the page loads as before.
+    private func installRules() {
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: UpdateCheck.identifier, encodedContentRuleList: UpdateCheck.ruleList()
+        ) { list, error in
+            MainActor.assumeIsolated {
+                if let list {
+                    self.webView.configuration.userContentController.add(list)
+                } else {
+                    Self.log.error("update-check rule not installed: \(error?.localizedDescription ?? "no list", privacy: .public)")
+                }
+                self.rulesSettled = true
+                if let url = self.queued {
+                    self.queued = nil
+                    self.load(url)
+                }
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -115,6 +142,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     // MARK: commands
 
     func load(_ url: URL) {
+        guard rulesSettled else { queued = url; return }
         webView.load(URLRequest(url: url))
     }
 
