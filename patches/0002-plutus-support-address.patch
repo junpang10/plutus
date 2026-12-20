@@ -1,0 +1,164 @@
+Plutus patch 0002: the profile recovery message gives the Plutus support address.
+Gaia RFC-013 §11.2 item 4 (module G13-05, added 2026-12-20). Applied by build.sh with `git apply` in
+the upstream source root, after 0001.
+
+Upstream: Wealthfolio v3.14.0, commit f6b68c2515c666d6e576215373118621af8c91e0
+          (https://github.com/wealthfolio/wealthfolio). Paths are relative to that repository's root.
+Date:     2026-12-20
+
+What it changes (11 files, one line each; nothing else):
+  - apps/frontend/src/i18n/locales/<ar|de|en|es|fr|it|ja|ko|pt|zh|zh-Hant>/common.json: in the
+    one string "registryRecoveryHelp" (shown when the saved profile information cannot be read),
+    support@wealthfolio.app becomes the Plutus support address, the same as PLUTUS_SUPPORT_EMAIL in
+    apps/frontend/src/plutus-brand.ts (patch 0001). Every other key, and the Wealthfolio Connect
+    texts, are unchanged.
+
+When upstream moves (build.sh stops with patch_failed): in a clean clone of the new tag run
+  sed -i '' '/"registryRecoveryHelp"/s/support@wealthfolio\.app/<the address>/' apps/frontend/src/i18n/locales/*/common.json
+check that `git diff --numstat` shows one changed line per file and that each file still parses as
+JSON, then write `git diff` under this header with the new upstream commit and date
+(docs/specs/g13-05-about-patch.md §6).
+
+diff --git a/apps/frontend/src/i18n/locales/ar/common.json b/apps/frontend/src/i18n/locales/ar/common.json
+index f025563..df9266e 100644
+--- a/apps/frontend/src/i18n/locales/ar/common.json
++++ b/apps/frontend/src/i18n/locales/ar/common.json
+@@ -522,7 +522,7 @@
+     "recoveryNewTitle": "هل تفضّل البدء من جديد؟",
+     "recoveryRetry": "حاول مرة أخرى",
+     "recoveryStorage": "احفظ هذا الرمز في مدير كلمات المرور أو في مكان آمن آخر. استخدمه لإعادة تعيين كلمة مرور ملفك الشخصي إذا نسيتها.",
+-    "registryRecoveryHelp": "تعذّرت قراءة معلومات ملفك الشخصي المحفوظة. لم يطرأ أي تغيير على بياناتك. حاول مرة أخرى، أو تواصل مع support@wealthfolio.app للحصول على المساعدة.",
++    "registryRecoveryHelp": "تعذّرت قراءة معلومات ملفك الشخصي المحفوظة. لم يطرأ أي تغيير على بياناتك. حاول مرة أخرى، أو تواصل مع junpang.apps@gmail.com للحصول على المساعدة.",
+     "registryRecoveryInstructions": "إذا كان الملف profiles.json مفقودًا أو تالفًا، فاستعِده من نسخة احتياطية مطابقة في مجلد البيانات، ثم حاول مرة أخرى.",
+     "registryRecoveryTitle": "تعذّر فتح Wealthfolio",
+     "reloadHelp": "أعد التحميل لمحاولة فتح ملفك الشخصي مرة أخرى.",
+diff --git a/apps/frontend/src/i18n/locales/de/common.json b/apps/frontend/src/i18n/locales/de/common.json
+index 53d5b9b..1e3da28 100644
+--- a/apps/frontend/src/i18n/locales/de/common.json
++++ b/apps/frontend/src/i18n/locales/de/common.json
+@@ -396,7 +396,7 @@
+     "startupFailed": "Wealthfolio konnte nicht geöffnet werden",
+     "reloadHelp": "Laden Sie die Seite neu, um Ihr Profil erneut zu öffnen.",
+     "registryRecoveryTitle": "Wealthfolio konnte nicht geöffnet werden",
+-    "registryRecoveryHelp": "Deine gespeicherten Profilinformationen konnten nicht gelesen werden. Deine Daten wurden nicht verändert. Versuche es erneut oder wende dich an support@wealthfolio.app.",
++    "registryRecoveryHelp": "Deine gespeicherten Profilinformationen konnten nicht gelesen werden. Deine Daten wurden nicht verändert. Versuche es erneut oder wende dich an junpang.apps@gmail.com.",
+     "openDataFolder": "Datenordner öffnen",
+     "recoveryDetails": "Technische Details",
+     "recoveryActionFailed": "Dieser Schritt konnte nicht abgeschlossen werden. Bitte versuche es erneut.",
+diff --git a/apps/frontend/src/i18n/locales/en/common.json b/apps/frontend/src/i18n/locales/en/common.json
+index bbb6b63..a823b1d 100644
+--- a/apps/frontend/src/i18n/locales/en/common.json
++++ b/apps/frontend/src/i18n/locales/en/common.json
+@@ -396,7 +396,7 @@
+     "startupFailed": "Couldn’t open Wealthfolio",
+     "reloadHelp": "Reload to try opening your profile again.",
+     "registryRecoveryTitle": "We couldn’t open Wealthfolio",
+-    "registryRecoveryHelp": "We couldn’t read your saved profile information. Your data hasn’t been changed. Try again, or contact support@wealthfolio.app for help.",
++    "registryRecoveryHelp": "We couldn’t read your saved profile information. Your data hasn’t been changed. Try again, or contact junpang.apps@gmail.com for help.",
+     "openDataFolder": "Open data folder",
+     "recoveryDetails": "Technical details",
+     "recoveryActionFailed": "We couldn’t complete that step. Please try again.",
+diff --git a/apps/frontend/src/i18n/locales/es/common.json b/apps/frontend/src/i18n/locales/es/common.json
+index 0057af8..c2b6d91 100644
+--- a/apps/frontend/src/i18n/locales/es/common.json
++++ b/apps/frontend/src/i18n/locales/es/common.json
+@@ -410,7 +410,7 @@
+     "startupFailed": "No se pudo abrir Wealthfolio",
+     "reloadHelp": "Vuelve a cargar para intentar abrir tu perfil de nuevo.",
+     "registryRecoveryTitle": "No pudimos abrir Wealthfolio",
+-    "registryRecoveryHelp": "No pudimos leer la información guardada de tus perfiles. Tus datos no se han modificado. Vuelve a intentarlo o escribe a support@wealthfolio.app para obtener ayuda.",
++    "registryRecoveryHelp": "No pudimos leer la información guardada de tus perfiles. Tus datos no se han modificado. Vuelve a intentarlo o escribe a junpang.apps@gmail.com para obtener ayuda.",
+     "openDataFolder": "Abrir carpeta de datos",
+     "recoveryDetails": "Detalles técnicos",
+     "recoveryActionFailed": "No pudimos completar este paso. Vuelve a intentarlo.",
+diff --git a/apps/frontend/src/i18n/locales/fr/common.json b/apps/frontend/src/i18n/locales/fr/common.json
+index 169812b..09459dd 100644
+--- a/apps/frontend/src/i18n/locales/fr/common.json
++++ b/apps/frontend/src/i18n/locales/fr/common.json
+@@ -410,7 +410,7 @@
+     "startupFailed": "Impossible d’ouvrir Wealthfolio",
+     "reloadHelp": "Rechargez pour réessayer d’ouvrir votre profil.",
+     "registryRecoveryTitle": "Impossible d’ouvrir Wealthfolio",
+-    "registryRecoveryHelp": "Nous n’avons pas pu lire les informations de vos profils enregistrés. Vos données n’ont pas été modifiées. Réessayez ou contactez support@wealthfolio.app pour obtenir de l’aide.",
++    "registryRecoveryHelp": "Nous n’avons pas pu lire les informations de vos profils enregistrés. Vos données n’ont pas été modifiées. Réessayez ou contactez junpang.apps@gmail.com pour obtenir de l’aide.",
+     "openDataFolder": "Ouvrir le dossier de données",
+     "recoveryDetails": "Détails techniques",
+     "recoveryActionFailed": "Nous n’avons pas pu terminer cette étape. Veuillez réessayer.",
+diff --git a/apps/frontend/src/i18n/locales/it/common.json b/apps/frontend/src/i18n/locales/it/common.json
+index d7cc423..037b700 100644
+--- a/apps/frontend/src/i18n/locales/it/common.json
++++ b/apps/frontend/src/i18n/locales/it/common.json
+@@ -410,7 +410,7 @@
+     "startupFailed": "Impossibile aprire Wealthfolio",
+     "reloadHelp": "Ricarica per provare ad aprire nuovamente il profilo.",
+     "registryRecoveryTitle": "Impossibile aprire Wealthfolio",
+-    "registryRecoveryHelp": "Non siamo riusciti a leggere le informazioni dei tuoi profili salvati. I tuoi dati non sono stati modificati. Riprova o contatta support@wealthfolio.app per assistenza.",
++    "registryRecoveryHelp": "Non siamo riusciti a leggere le informazioni dei tuoi profili salvati. I tuoi dati non sono stati modificati. Riprova o contatta junpang.apps@gmail.com per assistenza.",
+     "openDataFolder": "Apri cartella dei dati",
+     "recoveryDetails": "Dettagli tecnici",
+     "recoveryActionFailed": "Non siamo riusciti a completare questo passaggio. Riprova.",
+diff --git a/apps/frontend/src/i18n/locales/ja/common.json b/apps/frontend/src/i18n/locales/ja/common.json
+index d1bdb79..714a37d 100644
+--- a/apps/frontend/src/i18n/locales/ja/common.json
++++ b/apps/frontend/src/i18n/locales/ja/common.json
+@@ -387,7 +387,7 @@
+     "startupFailed": "Wealthfolio を開けませんでした",
+     "reloadHelp": "再読み込みしてプロフィールをもう一度開いてください。",
+     "registryRecoveryTitle": "Wealthfolio を開けませんでした",
+-    "registryRecoveryHelp": "保存されたプロフィール情報を読み込めませんでした。データは変更されていません。もう一度お試しいただくか、support@wealthfolio.app までお問い合わせください。",
++    "registryRecoveryHelp": "保存されたプロフィール情報を読み込めませんでした。データは変更されていません。もう一度お試しいただくか、junpang.apps@gmail.com までお問い合わせください。",
+     "openDataFolder": "データフォルダーを開く",
+     "recoveryDetails": "技術的な詳細",
+     "recoveryActionFailed": "この操作を完了できませんでした。もう一度お試しください。",
+diff --git a/apps/frontend/src/i18n/locales/ko/common.json b/apps/frontend/src/i18n/locales/ko/common.json
+index db9247d..7a385fb 100644
+--- a/apps/frontend/src/i18n/locales/ko/common.json
++++ b/apps/frontend/src/i18n/locales/ko/common.json
+@@ -387,7 +387,7 @@
+     "startupFailed": "Wealthfolio를 열 수 없습니다",
+     "reloadHelp": "새로고침하여 프로필을 다시 열어 보세요.",
+     "registryRecoveryTitle": "Wealthfolio를 열 수 없습니다",
+-    "registryRecoveryHelp": "저장된 프로필 정보를 읽을 수 없습니다. 데이터는 변경되지 않았습니다. 다시 시도하거나 support@wealthfolio.app으로 문의하세요.",
++    "registryRecoveryHelp": "저장된 프로필 정보를 읽을 수 없습니다. 데이터는 변경되지 않았습니다. 다시 시도하거나 junpang.apps@gmail.com으로 문의하세요.",
+     "openDataFolder": "데이터 폴더 열기",
+     "recoveryDetails": "기술 세부 정보",
+     "recoveryActionFailed": "이 단계를 완료할 수 없습니다. 다시 시도하세요.",
+diff --git a/apps/frontend/src/i18n/locales/pt/common.json b/apps/frontend/src/i18n/locales/pt/common.json
+index 5966a82..b4b5761 100644
+--- a/apps/frontend/src/i18n/locales/pt/common.json
++++ b/apps/frontend/src/i18n/locales/pt/common.json
+@@ -410,7 +410,7 @@
+     "startupFailed": "Não foi possível abrir o Wealthfolio",
+     "reloadHelp": "Recarregue para tentar abrir o perfil novamente.",
+     "registryRecoveryTitle": "Não foi possível abrir o Wealthfolio",
+-    "registryRecoveryHelp": "Não foi possível ler as informações dos seus perfis salvos. Seus dados não foram alterados. Tente novamente ou entre em contato com support@wealthfolio.app para obter ajuda.",
++    "registryRecoveryHelp": "Não foi possível ler as informações dos seus perfis salvos. Seus dados não foram alterados. Tente novamente ou entre em contato com junpang.apps@gmail.com para obter ajuda.",
+     "openDataFolder": "Abrir pasta de dados",
+     "recoveryDetails": "Detalhes técnicos",
+     "recoveryActionFailed": "Não foi possível concluir esta etapa. Tente novamente.",
+diff --git a/apps/frontend/src/i18n/locales/zh-Hant/common.json b/apps/frontend/src/i18n/locales/zh-Hant/common.json
+index 62375e0..9c8b16f 100644
+--- a/apps/frontend/src/i18n/locales/zh-Hant/common.json
++++ b/apps/frontend/src/i18n/locales/zh-Hant/common.json
+@@ -396,7 +396,7 @@
+     "startupFailed": "無法開啟 Wealthfolio",
+     "reloadHelp": "請重新載入，再次嘗試開啟您的個人檔案。",
+     "registryRecoveryTitle": "無法開啟 Wealthfolio",
+-    "registryRecoveryHelp": "無法讀取已儲存的個人檔案資訊。您的資料未被變更。請重試，或聯絡 support@wealthfolio.app 尋求協助。",
++    "registryRecoveryHelp": "無法讀取已儲存的個人檔案資訊。您的資料未被變更。請重試，或聯絡 junpang.apps@gmail.com 尋求協助。",
+     "openDataFolder": "開啟資料夾",
+     "recoveryDetails": "技術詳細資料",
+     "recoveryActionFailed": "無法完成此步驟，請重試。",
+diff --git a/apps/frontend/src/i18n/locales/zh/common.json b/apps/frontend/src/i18n/locales/zh/common.json
+index 1d8fd99..af7a3df 100644
+--- a/apps/frontend/src/i18n/locales/zh/common.json
++++ b/apps/frontend/src/i18n/locales/zh/common.json
+@@ -387,7 +387,7 @@
+     "startupFailed": "无法打开 Wealthfolio",
+     "reloadHelp": "请重新加载以再次尝试打开个人资料。",
+     "registryRecoveryTitle": "无法打开 Wealthfolio",
+-    "registryRecoveryHelp": "无法读取已保存的个人资料信息。您的数据未被更改。请重试，或联系 support@wealthfolio.app 获取帮助。",
++    "registryRecoveryHelp": "无法读取已保存的个人资料信息。您的数据未被更改。请重试，或联系 junpang.apps@gmail.com 获取帮助。",
+     "openDataFolder": "打开数据文件夹",
+     "recoveryDetails": "技术详情",
+     "recoveryActionFailed": "无法完成此步骤，请重试。",

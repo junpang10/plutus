@@ -507,11 +507,12 @@ if [ -z "$a13" ]; then pass A13 "GET /splash.css has the sidebar logo rules; $ma
 
 # A14 (spec g13-05 §3.4): with the patches, dist/ has none of the About
 # page's upstream addresses (support mail link, legal pages, docs start page),
-# the main script has no link to upstream's issues, and the public
+# the main script has no link to upstream's issues, no profile recovery
+# sentence (patch 0002) names upstream's support address, and the public
 # repository's address and the trademark sentence are there. Counted over
-# every file (text or not). The plain support address, other docs links and
-# the issues link of the add-on runtime stay elsewhere in dist/ (translations,
-# Connect, other pages; not patched, RFC-013 §11.2): only counted and shown.
+# every file (text or not). The support address in Connect's pages, other
+# pages' docs links and the issues link of the add-on runtime stay in dist/
+# (not patched, RFC-013 §11.2; g13-questions 7): only counted and shown.
 count_in() { { grep -rhoaF -- "$1" "$2" 2>/dev/null || true; } | wc -l | tr -d ' '; }
 if [ ${#PATCHES[@]} -eq 0 ]; then
   say "smoke A14 skipped: no patches (an unmodified build keeps upstream's links)"
@@ -530,6 +531,14 @@ else
     counts="$counts \"$needle\"=$n"
     [ "$n" -ge 1 ] || a14="$a14 $needle is not in dist/;"
   done
+  # Patch 0002: the profile recovery sentence (one per language) no longer
+  # names upstream's support address.
+  rec=$( { grep -rhoaE 'registryRecoveryHelp(":"[^"]*"|:`[^`]*`|:"[^"]*")' "$APP/dist" 2>/dev/null || true; } )
+  rec_n=$(printf '%s' "$rec" | grep -c . || true)
+  rec_up=$(printf '%s' "$rec" | grep -cF "support@wealthfolio.app" || true)
+  counts="$counts registryRecoveryHelp=${rec_n} (with support@wealthfolio.app: ${rec_up})"
+  [ "${rec_n:-0}" -ge 1 ] || a14="$a14 no registryRecoveryHelp sentence found in dist/;"
+  [ "${rec_up:-0}" -eq 0 ] || a14="$a14 $rec_up registryRecoveryHelp sentences still name support@wealthfolio.app;"
   others=""
   for needle in "support@wealthfolio.app" "wealthfolio.app/docs" "wealthfolio/wealthfolio/issues"; do
     others="$others $needle=$(count_in "$needle" "$APP/dist")"

@@ -24,6 +24,7 @@ Plutus is built from modified source. The modifications are the patch files in `
 - The About page in the settings shows the name Plutus, links to this repository and to the Plutus website instead of the Wealthfolio website, documentation, support address and legal pages, has no "Check for updates" button, and states that Plutus is based on Wealthfolio.
 - The name shown in the sidebar and on the sign-in page is Plutus.
 - The web frontend does not ask for upstream updates.
+- The message shown when a profile cannot be read gives the Plutus support address instead of the Wealthfolio one (one sentence in each translation file).
 
 After the build, `brand.sh` changes the build output as listed above. Other text inside the pages still says Wealthfolio. Wealthfolio Connect is not included: no Connect build parameters are given. `NOTICE.md` lists the changed files and the date of the last change.
 
@@ -79,6 +80,7 @@ Plutus 由修改过的源码编出。改动就是 `patches/` 里的补丁，编�
 - 设置里的 About 页显示 Plutus 的名字，原来指向 Wealthfolio 网站、文档、支持邮箱和法律页面的链接改为指向这个仓库和 Plutus 的网站，去掉了「Check for updates」按钮，并写明 Plutus 基于 Wealthfolio。
 - 侧边栏和登录页显示的名字是 Plutus。
 - 网页前端不再向上游查询更新。
+- 个人资料读不出来时显示的那句话里，支持邮箱由 Wealthfolio 的换成 Plutus 的（每个翻译文件各一句）。
 
 构建之后 `brand.sh` 再改构建产物，如上所列。页面里其余的文字仍是 Wealthfolio。不含 Wealthfolio Connect。`NOTICE.md` 列出改过的文件和最后修改日期。
 
