@@ -11,15 +11,15 @@
 # never the working tree.
 #
 # Without --check: copies the files of LIST and every tracked file under
-# shell/ into the plutus working tree, removes tracked files under its shell/
-# that are no longer here, replaces wealthfolio/ with the full tree of the
+# shell/ and patches/ into the plutus working tree, removes tracked files
+# under its shell/ and patches/ that are no longer here, replaces wealthfolio/ with the full tree of the
 # upstream commit pinned in upstream.toml (from the build directory's clone
 # when it is there, else a shallow clone of the tag into a temporary
 # directory), checks that tree hash in the plutus index, copies
 # wealthfolio/LICENSE to LICENSE. Commits nothing, pushes nothing.
 #
 # --check: changes nothing. Fails with source_not_published, exit 1, unless
-# plutus's HEAD has the same files (and shell/) as this package's HEAD, the
+# plutus's HEAD has the same files (and shell/, patches/) as this package's HEAD, the
 # pinned upstream tree under wealthfolio/, the same version and commit in
 # upstream.toml, a clean working tree, and HEAD equal to the locally known
 # origin/main (no network). gaia-service.toml runs it as the first
@@ -33,9 +33,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 say() { printf 'export-source.sh: %s\n' "$*"; }
 fail() { printf 'export-source.sh: %s\n' "$*" >&2; exit 1; }
 
-# The one list of what goes to plutus besides shell/ and wealthfolio/
-# (RFC-013 §3). Not gaia-service.toml, not target/.
+# The one list of what goes to plutus besides shell/, patches/ and wealthfolio/
+# (RFC-013 §3, §11.3). Not gaia-service.toml, not target/.
 LIST=".gitignore NOTICE.md brand.sh build.sh upstream.toml wf-env.txt export-source.sh"
+# Directories whose tracked files all go: shell/ must be there; patches/ may
+# be absent (an unmodified build), and then plutus must not have one either.
+DIRS="shell patches"
 ORIGIN_SUFFIX="junpang10/plutus.git"
 
 CHECK=0
@@ -111,10 +114,12 @@ if [ "$CHECK" -eq 1 ]; then
     [ -n "$mine" ] || fail "$f is not committed in $here"
     [ "$(there_entry "$f")" = "$mine" ] || not_published "$f in $T HEAD differs from this package's HEAD"
   done
-  mine=$(g rev-parse -q --verify "HEAD:./shell" || true)
-  [ -n "$mine" ] || fail "shell/ is not committed in $here"
-  [ "$(t rev-parse -q --verify HEAD:shell 2>/dev/null || true)" = "$mine" ] ||
-    not_published "shell/ in $T HEAD differs from this package's HEAD (a file added, removed or changed)"
+  for d in $DIRS; do
+    mine=$(g rev-parse -q --verify "HEAD:./$d" || true)
+    [ -n "$mine" ] || [ "$d" != shell ] || fail "shell/ is not committed in $here"
+    [ "$(t rev-parse -q --verify "HEAD:$d" 2>/dev/null || true)" = "$mine" ] ||
+      not_published "$d/ in $T HEAD differs from this package's HEAD (a file added, removed or changed)"
+  done
   # 3. wealthfolio/ is the pinned upstream tree
   want=$(tree_from_build)
   if [ -z "$want" ]; then
@@ -166,20 +171,28 @@ for f in $LIST; do
   put ${e% *} ${e#* } "$f"
 done
 
-# shell/: every tracked file here; tracked files there that are gone here are removed.
-want_list=$(g ls-tree -r --full-tree HEAD:./shell | /usr/bin/awk -F '\t' '{print $2}')
-[ -n "$want_list" ] || fail "shell/ is not committed in $here"
-g ls-tree -r --full-tree HEAD:./shell | while IFS=$'\t' read -r meta path; do
-  set -- $meta
-  [ "$2" = blob ] || fail "shell/$path: not a file ($2)"
-  put "$1" "$3" "shell/$path"
-done
-t ls-files -z -- shell | while IFS= read -r -d '' p; do
-  rel=${p#shell/}
-  if ! printf '%s\n' "$want_list" | /usr/bin/grep -qxF -- "$rel"; then
-    say "removing $p (no longer in this package)"
-    t rm -q -f -- "$p"
+# shell/ and patches/: every tracked file here; tracked files there that are gone here are removed.
+for d in $DIRS; do
+  if g rev-parse -q --verify "HEAD:./$d" >/dev/null; then
+    want_list=$(g ls-tree -r --full-tree "HEAD:./$d" | /usr/bin/awk -F '\t' '{print $2}')
+  else
+    want_list=""
   fi
+  [ -n "$want_list" ] || [ "$d" != shell ] || fail "shell/ is not committed in $here"
+  if [ -n "$want_list" ]; then
+    g ls-tree -r --full-tree "HEAD:./$d" | while IFS=$'\t' read -r meta path; do
+      set -- $meta
+      [ "$2" = blob ] || fail "$d/$path: not a file ($2)"
+      put "$1" "$3" "$d/$path"
+    done
+  fi
+  t ls-files -z -- "$d" | while IFS= read -r -d '' p; do
+    rel=${p#"$d"/}
+    if ! printf '%s\n' "$want_list" | /usr/bin/grep -qxF -- "$rel"; then
+      say "removing $p (no longer in this package)"
+      t rm -q -f -- "$p"
+    fi
+  done
 done
 
 # wealthfolio/: the pinned upstream tree.
@@ -188,8 +201,9 @@ if [ -d "$BUILD_SRC/.git" ]; then
   h=$("$GIT" -C "$BUILD_SRC" rev-parse HEAD 2>/dev/null || true)
   [ "$h" = "$COMMIT" ] ||
     fail "the build directory's clone $BUILD_SRC is at ${h:-nothing}, upstream.toml pins $COMMIT; run build.sh first (or delete that clone)"
-  [ -z "$("$GIT" -C "$BUILD_SRC" status --porcelain --untracked-files=all)" ] ||
-    fail "the build directory's clone $BUILD_SRC has changes or untracked files; it must be unmodified"
+  # Its working tree may carry build.sh's patches (G13-05): only the pinned
+  # commit's objects are read (its tree, never the working tree), so
+  # wealthfolio/ is always the unmodified upstream tree.
   SRC_REPO=$BUILD_SRC
   say "upstream source from $BUILD_SRC"
 else

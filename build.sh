@@ -20,10 +20,20 @@
 # copied (APFS clones) to target/app next to this script, which git
 # ignores, and gaia-service.toml's [package].files take it from there.
 #
-# A stamp (the upstream commit and the digests of this script and
-# upstream.toml) skips the clone, the toolchains and the compiles when it
+# A stamp (the upstream commit and the digests of this script, upstream.toml
+# and the patches) skips the clone, the toolchains and the compiles when it
 # matches; the layout and the smoke test always run. Any failed smoke case
 # fails the build. Exit 0 only when everything passed.
+#
+# Patches (Gaia RFC-013 §11, spec docs/specs/g13-05-about-patch.md):
+# patches/*.patch next to this script, in file name order, are applied to the
+# pinned source with `git apply` before anything is compiled; any that does
+# not apply stops the build (patch_failed) with nothing compiled. After the
+# compiles the source must differ from the pinned commit by exactly the
+# patches. The files the applied patches touch are recorded in
+# <build>/patched-files, so that a later run with other patches can put the
+# source back to the pinned commit first (and stops on any change it does not
+# recognise). No patches/ directory, or an empty one: an unmodified build.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -95,7 +105,22 @@ export PATH="$CARGO_HOME/bin:$SYS_PATH"
 
 SRC="$B/src"
 STAMP="$B/stamp"
-want_stamp=$(printf '%s\n%s\n%s\n' "$COMMIT" "$(sha "$here/build.sh")" "$(sha "$here/upstream.toml")")
+PATCHED="$B/patched-files"
+
+# The patches, in file name order (the glob sorts), and one digest of them all.
+PATCHES=()
+if [ -d "$here/patches" ]; then
+  for p in "$here"/patches/*.patch; do
+    [ -f "$p" ] && PATCHES+=("$p")
+  done
+fi
+if [ ${#PATCHES[@]} -eq 0 ]; then
+  PATCH_SUM=none
+else
+  PATCH_SUM=$(for p in "${PATCHES[@]}"; do printf '%s %s\n' "$(basename "$p")" "$(sha "$p")"; done |
+    /usr/bin/shasum -a 256 | /usr/bin/awk '{print $1}')
+fi
+want_stamp=$(printf '%s\n%s\n%s\npatches %s\n' "$COMMIT" "$(sha "$here/build.sh")" "$(sha "$here/upstream.toml")" "$PATCH_SUM")
 
 # Runs "$@", output to logs/<name>.log; on failure shows its tail.
 logged() {
@@ -123,10 +148,95 @@ check_clean() {
   [ -z "$dirty" ] || fail "the upstream source in $SRC has changes or untracked files (it must be unmodified): $(printf '%s' "$dirty" | /usr/bin/head -n 5 | tr '\n' ' ')"
 }
 
+# The paths a patch touches (old and new names), one per line.
+patch_paths() {
+  "$GIT" -C "$SRC" apply --numstat -z "$1" | tr '\0' '\n' | /usr/bin/awk -F '\t' 'NF >= 3 { if ($3 != "") print $3; next } NF == 1 && $1 != "" {print $1}'
+}
+
+# Puts $SRC back to the pinned commit when the only changes are the files
+# recorded in $PATCHED (by an earlier run's patches): tracked files are
+# checked out again, files the patches added are deleted. Anything else
+# changed or untracked: stop, touching nothing.
+restore_source() {
+  local dirty path unknown="" tracked=() added=()
+  dirty=$("$GIT" -C "$SRC" status --porcelain --untracked-files=all)
+  if [ -z "$dirty" ]; then rm -f "$PATCHED"; return 0; fi
+  [ -f "$PATCHED" ] ||
+    fail "the upstream source in $SRC has changes or untracked files, and no earlier patches are recorded ($PATCHED); it must be unmodified: $(printf '%s' "$dirty" | /usr/bin/head -n 5 | tr '\n' ' ')"
+  while IFS= read -r line; do
+    path=${line:3}
+    if ! /usr/bin/grep -qxF -- "$path" "$PATCHED"; then
+      unknown="$unknown $path"
+    elif [ "${line:0:2}" = "??" ]; then
+      added+=("$path")
+    else
+      tracked+=("$path")
+    fi
+  done <<< "$dirty"
+  [ -z "$unknown" ] ||
+    fail "the upstream source in $SRC has changes the recorded patches do not explain:$unknown; nothing was put back or built. Look at them, then delete $SRC (build.sh clones it again)"
+  if [ ${#tracked[@]} -gt 0 ]; then "$GIT" -C "$SRC" checkout -q "$COMMIT" -- "${tracked[@]}"; fi
+  for path in ${added[@]+"${added[@]}"}; do rm -f "$SRC/$path"; done
+  rm -f "$PATCHED"
+  say "upstream source put back to $COMMIT (it carried earlier patches: ${#tracked[@]} changed, ${#added[@]} added)"
+}
+
+# Applies the patches to the unmodified source, in order. One that does not
+# apply: the ones before it are taken back off and the build stops.
+apply_patches() {
+  if [ ${#PATCHES[@]} -eq 0 ]; then
+    say "no patches: unmodified upstream source"
+    return 0
+  fi
+  local p
+  : > "$PATCHED.new"
+  for p in "${PATCHES[@]}"; do
+    patch_paths "$p" >> "$PATCHED.new" 2>/dev/null || true
+    mv "$PATCHED.new" "$PATCHED.tmp"; /usr/bin/sort -u "$PATCHED.tmp" > "$PATCHED.new"; rm -f "$PATCHED.tmp"
+    if ! "$GIT" -C "$SRC" apply --check "$p" 2>"$B/logs/patch.log" || ! "$GIT" -C "$SRC" apply "$p" 2>>"$B/logs/patch.log"; then
+      mv "$PATCHED.new" "$PATCHED"
+      restore_source
+      fail "patch_failed: $(basename "$p") does not apply to upstream $VERSION ($COMMIT): $(/usr/bin/head -n 3 "$B/logs/patch.log" | tr '\n' ' '); look at what upstream changed, then update the patch (its header says how). Nothing was built"
+    fi
+  done
+  mv "$PATCHED.new" "$PATCHED"
+  say "patches applied: $(for p in "${PATCHES[@]}"; do basename "$p"; done | tr '\n' ' ')"
+}
+
+# The source must be the pinned commit plus exactly the patches: the tree of
+# the working tree (tracked files and any untracked, not ignored, file) must
+# equal the pinned tree with the patches applied. Temporary indexes only;
+# $SRC's own index is not touched.
+check_patched() {
+  if [ ${#PATCHES[@]} -eq 0 ]; then
+    check_clean
+    return 0
+  fi
+  local idx want got p
+  idx=$(/usr/bin/mktemp "$TMPDIR/patched-index.XXXXXX")
+  GIT_INDEX_FILE="$idx" "$GIT" -C "$SRC" read-tree "$COMMIT"
+  for p in "${PATCHES[@]}"; do
+    GIT_INDEX_FILE="$idx" "$GIT" -C "$SRC" apply --cached "$p" ||
+      { rm -f "$idx"; fail "patch_failed: $(basename "$p") does not apply to the pinned tree"; }
+  done
+  want=$(GIT_INDEX_FILE="$idx" "$GIT" -C "$SRC" write-tree)
+  cp "$("$GIT" -C "$SRC" rev-parse --absolute-git-dir)/index" "$idx"
+  GIT_INDEX_FILE="$idx" "$GIT" -C "$SRC" add -A
+  got=$(GIT_INDEX_FILE="$idx" "$GIT" -C "$SRC" write-tree)
+  if [ "$got" != "$want" ]; then
+    local what
+    what=$(GIT_INDEX_FILE="$idx" "$GIT" -C "$SRC" diff --cached --name-status "$want" | /usr/bin/head -n 5 | tr '\n\t' '  ')
+    rm -f "$idx"
+    fail "the source in $SRC is not the pinned commit plus exactly the patches (differs in: $what); delete $STAMP and run again, or delete $SRC"
+  fi
+  rm -f "$idx"
+}
+
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$want_stamp" ] \
    && [ -x "$SRC/target/release/wealthfolio-server" ] && [ -f "$SRC/dist/index.html" ]; then
   say "stamp matches: clone, toolchains and compiles skipped"
   check_commit
+  check_patched
 else
   rm -f "$STAMP"
   # ---- 2. clone, check the commit ----
@@ -137,7 +247,11 @@ else
     logged clone "$GIT" -c advice.detachedHead=false clone --depth 1 --branch "v$VERSION" "$REPO" "$SRC"
   fi
   check_commit
+  # A source carrying an earlier run's patches goes back to the pinned commit first.
+  restore_source
   check_clean
+  # ---- 2b. patches (RFC-013 §11) ----
+  apply_patches
 
   # ---- 3. toolchains ----
   RUST_CHANNEL=$(/usr/bin/sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$SRC/rust-toolchain.toml")
@@ -187,8 +301,9 @@ else
   logged frontend sh -c "cd '$SRC' && pnpm --filter 'frontend...' build"
   logged server sh -c "cd '$SRC' && cargo build --locked --release --manifest-path apps/server/Cargo.toml"
   unset CI BUILD_TARGET
-  # The build must not have changed or added tracked-looking files.
-  check_clean
+  # The build must not have changed or added tracked-looking files: the
+  # source is the pinned commit plus exactly the patches.
+  check_patched
   printf '%s' "$want_stamp" > "$STAMP"
 fi
 
@@ -210,6 +325,11 @@ cp "$SRC/LICENSE" "$APP/LICENSE"
 cp "$here/build.sh" "$APP/source/build.sh"
 cp "$here/upstream.toml" "$APP/source/upstream.toml"
 cp "$here/brand.sh" "$APP/source/brand.sh"
+if [ ${#PATCHES[@]} -gt 0 ]; then
+  cp -R "$here/patches" "$APP/source/patches"
+  chmod 755 "$APP/source/patches"
+  chmod 644 "$APP"/source/patches/*
+fi
 chmod 755 "$APP/bin/wealthfolio-server" "$APP/source/build.sh" "$APP/source/brand.sh"
 chmod 644 "$APP/.env" "$APP/LICENSE" "$APP/NOTICE.md" "$APP/source/upstream.toml"
 
@@ -219,7 +339,7 @@ chmod 644 "$APP/.env" "$APP/LICENSE" "$APP/NOTICE.md" "$APP/source/upstream.toml
 # program directory's copy changes; $SRC stays unmodified. ----
 "$here/brand.sh" "$APP/dist" "$here/shell/icon/plutus-1024.png" "$PKG/brand"
 
-# ---- 6. smoke test (RFC-006 §17 group A, spec g6-09 A11, A12 and A13) ----
+# ---- 6. smoke test (RFC-006 §17 group A, spec g6-09 A11, A12 and A13, spec g13-05 A14) ----
 S="$B/smoke"
 rm -rf "$S"
 mkdir -p "$S/home" "$S/tmp"
@@ -384,6 +504,38 @@ else
   a13="$a13 no main script;"
 fi
 if [ -z "$a13" ]; then pass A13 "GET /splash.css has the sidebar logo rules; $main_js has the classes they select"; else bad A13 "$a13"; fi
+
+# A14 (spec g13-05 §3.4): with the patches, dist/ has none of the About
+# page's upstream addresses (support mail link, legal pages, docs start page),
+# the main script has no link to upstream's issues, and the public
+# repository's address and the trademark sentence are there. Counted over
+# every file (text or not). The plain support address, other docs links and
+# the issues link of the add-on runtime stay elsewhere in dist/ (translations,
+# Connect, other pages; not patched, RFC-013 §11.2): only counted and shown.
+count_in() { { grep -rhoaF -- "$1" "$2" 2>/dev/null || true; } | wc -l | tr -d ' '; }
+if [ ${#PATCHES[@]} -eq 0 ]; then
+  say "smoke A14 skipped: no patches (an unmodified build keeps upstream's links)"
+else
+  a14="" counts=""
+  for needle in "mailto:support@wealthfolio.app" "wealthfolio.app/legal" "wealthfolio.app/docs/introduction"; do
+    n=$(count_in "$needle" "$APP/dist")
+    counts="$counts $needle=$n"
+    [ "$n" -eq 0 ] || a14="$a14 $needle appears $n times in dist/;"
+  done
+  n=$([ -f "$S/main.js" ] && count_in "wealthfolio/wealthfolio/issues" "$S/main.js" || echo none)
+  counts="$counts wealthfolio/wealthfolio/issues(main script)=$n"
+  [ "$n" = 0 ] || a14="$a14 wealthfolio/wealthfolio/issues in the main script: $n;"
+  for needle in "github.com/junpang10/plutus" "Wealthfolio is a trademark of Teymz Inc."; do
+    n=$(count_in "$needle" "$APP/dist")
+    counts="$counts \"$needle\"=$n"
+    [ "$n" -ge 1 ] || a14="$a14 $needle is not in dist/;"
+  done
+  others=""
+  for needle in "support@wealthfolio.app" "wealthfolio.app/docs" "wealthfolio/wealthfolio/issues"; do
+    others="$others $needle=$(count_in "$needle" "$APP/dist")"
+  done
+  if [ -z "$a14" ]; then pass A14 "dist/:$counts; left elsewhere (not patched):$others"; else bad A14 "$a14 (dist/:$counts; elsewhere:$others)"; fi
+fi
 
 wrong=$(status_of -X POST -H 'Content-Type: application/json' -d '{"password":"not-the-password"}' "$BASE/api/v1/auth/login")
 right=$("$CURL" -s -o /dev/null -D "$S/login-headers" -w '%{http_code}' --max-time 5 -X POST \

@@ -1,0 +1,288 @@
+Plutus patch 0001: the About page, the sidebar and the sign-in page say Plutus; no upstream update check.
+Gaia RFC-013 §11 (module G13-05). Applied by build.sh with `git apply` in the upstream source root.
+
+Upstream: Wealthfolio v3.14.0, commit f6b68c2515c666d6e576215373118621af8c91e0
+          (https://github.com/wealthfolio/wealthfolio). Paths are relative to that repository's root.
+Date:     2026-12-20
+
+What it changes (4 files changed, 1 file added; nothing else):
+  - apps/frontend/src/plutus-brand.ts (new): the name Plutus and every address below, in one place.
+  - apps/frontend/src/pages/settings/about/about-page.tsx: title Plutus; no "Check for updates"
+    button; Website, Docs, GitHub, the support email, "Email us", "Report issue", and the privacy
+    policy, terms and website links at the bottom point to Plutus's pages; a fixed English paragraph
+    under the tagline says Plutus is based on Wealthfolio (AGPL-3.0), is not an official build, and
+    that Wealthfolio is a trademark of Teymz Inc., with a "Source code" link. The version line is
+    upstream's, unchanged.
+  - apps/frontend/src/pages/layouts/navigation/app-sidebar.tsx, apps/frontend/src/pages/auth/login-page.tsx:
+    the one large visible "Wealthfolio" in each shows the name constant.
+  - apps/frontend/src/adapters/web/settings.ts: checkForUpdates always resolves to null (no update)
+    and never asks the server, so upstream's update dialog never appears.
+Not changed: copyright notices, LICENSE, translation files, Rust code, the Tauri adapter.
+
+When upstream moves (build.sh stops with patch_failed): clone the new tag, make the same changes by
+hand in the files above (or `git apply --3way` this file and resolve), check `pnpm exec tsc --noEmit`
+and the linters in apps/frontend, then write `git diff` (with the new file added) under this header,
+with the new upstream commit and date (docs/specs/g13-05-about-patch.md).
+
+diff --git a/apps/frontend/src/adapters/web/settings.ts b/apps/frontend/src/adapters/web/settings.ts
+index 651ebb0..d62d849 100644
+--- a/apps/frontend/src/adapters/web/settings.ts
++++ b/apps/frontend/src/adapters/web/settings.ts
+@@ -176,41 +176,12 @@ export const getAppInfo = async (): Promise<AppInfo> => {
+ // Updater Commands
+ // ============================================================================
+ 
+-/** Web API response shape */
+-interface WebUpdateCheckResponse {
+-  updateAvailable: boolean;
+-  latestVersion: string;
+-  notes?: string;
+-  pubDate?: string;
+-  downloadUrl?: string;
+-  changelogUrl?: string;
+-  screenshots?: string[];
+-}
+-
+ /**
+- * Check for updates. Returns update info if available, null if up-to-date.
+- * Web implementation uses REST API.
++ * Check for updates. Plutus (Gaia RFC-013 §11): always "no update"; upgrades
++ * come only from Synapse's Platform page, so upstream is never asked.
+  */
+-export const checkForUpdates = async (options?: {
+-  force?: boolean;
+-}): Promise<UpdateInfo | null> => {
+-  const response = await invoke<WebUpdateCheckResponse>("check_update", {
+-    ...(options?.force ? { force: true } : {}),
+-  });
+-  if (!response?.updateAvailable) {
+-    return null;
+-  }
+-  // Convert web response to UpdateInfo shape
+-  return {
+-    currentVersion: "",
+-    latestVersion: response.latestVersion,
+-    notes: response.notes,
+-    pubDate: response.pubDate,
+-    isAppStoreBuild: false,
+-    storeUrl: response.downloadUrl,
+-    changelogUrl: response.changelogUrl,
+-    screenshots: response.screenshots,
+-  };
++export const checkForUpdates = (_options?: { force?: boolean }): Promise<UpdateInfo | null> => {
++  return Promise.resolve(null);
+ };
+ 
+ /**
+diff --git a/apps/frontend/src/pages/auth/login-page.tsx b/apps/frontend/src/pages/auth/login-page.tsx
+index 2905124..c9953de 100644
+--- a/apps/frontend/src/pages/auth/login-page.tsx
++++ b/apps/frontend/src/pages/auth/login-page.tsx
+@@ -10,6 +10,7 @@ import {
+   CardTitle,
+   Input,
+ } from "@wealthfolio/ui";
++import { PLUTUS_NAME } from "@/plutus-brand";
+ import { FormEvent, useEffect, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ 
+@@ -81,7 +82,7 @@ export function LoginPage() {
+               />
+             </div>
+             <div className="space-y-2">
+-              <CardTitle>Wealthfolio</CardTitle>
++              <CardTitle>{PLUTUS_NAME}</CardTitle>
+               <CardDescription>{t("auth:login.description")}</CardDescription>
+             </div>
+           </CardHeader>
+diff --git a/apps/frontend/src/pages/layouts/navigation/app-sidebar.tsx b/apps/frontend/src/pages/layouts/navigation/app-sidebar.tsx
+index b2b8100..7805ceb 100644
+--- a/apps/frontend/src/pages/layouts/navigation/app-sidebar.tsx
++++ b/apps/frontend/src/pages/layouts/navigation/app-sidebar.tsx
+@@ -3,6 +3,7 @@ import { isAppleDevice } from "@/lib/device-utils";
+ import { useAuth } from "@/context/auth-context";
+ import { ProfileMenu } from "@/features/profiles/profile-menu";
+ import { cn } from "@/lib/utils";
++import { PLUTUS_NAME } from "@/plutus-brand";
+ import {
+   DropdownMenu,
+   DropdownMenuContent,
+@@ -85,7 +86,7 @@ export function AppSidebar({ navigation }: AppSidebarProps) {
+                       },
+                     )}
+                   >
+-                    Wealthfolio
++                    {PLUTUS_NAME}
+                   </span>
+                 </div>
+ 
+diff --git a/apps/frontend/src/pages/settings/about/about-page.tsx b/apps/frontend/src/pages/settings/about/about-page.tsx
+index 67c2f5e..cf127d5 100644
+--- a/apps/frontend/src/pages/settings/about/about-page.tsx
++++ b/apps/frontend/src/pages/settings/about/about-page.tsx
+@@ -6,7 +6,17 @@ import { useTranslation } from "react-i18next";
+ import { getAppInfo } from "@/adapters";
+ import { ExternalLink } from "@/components/external-link";
+ import { usePlatform } from "@/hooks/use-platform";
+-import { useCheckForUpdates } from "@/hooks/use-updater";
++import {
++  PLUTUS_DOCS_URL,
++  PLUTUS_ISSUES_URL,
++  PLUTUS_NAME,
++  PLUTUS_PRIVACY_URL,
++  PLUTUS_SOURCE_URL,
++  PLUTUS_SUPPORT_EMAIL,
++  PLUTUS_TERMS_URL,
++  PLUTUS_WEBSITE_URL,
++  UPSTREAM_WEBSITE_URL,
++} from "@/plutus-brand";
+ import { Button } from "@wealthfolio/ui/components/ui/button";
+ import {
+   Card,
+@@ -27,7 +37,6 @@ export default function AboutSettingsPage() {
+   const [dbPath, setDbPath] = useState<string>("");
+   const [logsDir, setLogsDir] = useState<string>("");
+   const { isMobile } = usePlatform();
+-  const checkUpdateMutation = useCheckForUpdates();
+ 
+   useEffect(() => {
+     // Use unified command for both desktop and web
+@@ -46,12 +55,6 @@ export default function AboutSettingsPage() {
+     }
+   }, [isMobile]);
+ 
+-  const handleCheckForUpdates = () => {
+-    checkUpdateMutation.mutate();
+-  };
+-
+-  const isCheckingUpdate = checkUpdateMutation.isPending;
+-
+   const handleCopy = async (value: string, label: string) => {
+     try {
+       await copyText(value);
+@@ -85,7 +88,7 @@ export default function AboutSettingsPage() {
+             className="h-12 w-12 rounded-md shadow"
+           />
+           <div className="flex flex-col">
+-            <CardTitle className="text-xl">Wealthfolio</CardTitle>
++            <CardTitle className="text-xl">{PLUTUS_NAME}</CardTitle>
+             <CardDescription>
+               {t("settings:about_version", { version: version || "N/A" })}
+             </CardDescription>
+@@ -94,14 +97,27 @@ export default function AboutSettingsPage() {
+         <CardContent className="space-y-6">
+           <div className="space-y-4">
+             <p className="text-muted-foreground text-sm">{t("settings:about_tagline")}</p>
++            <p className="text-muted-foreground text-sm">
++              {PLUTUS_NAME} is based on{" "}
++              <ExternalLink
++                href={UPSTREAM_WEBSITE_URL}
++                className="hover:text-foreground underline underline-offset-4"
++              >
++                Wealthfolio
++              </ExternalLink>
++              , open-source software licensed under AGPL-3.0. {PLUTUS_NAME} is not an official
++              Wealthfolio build and is not affiliated with or endorsed by the Wealthfolio project.
++              Wealthfolio is a trademark of Teymz Inc.{" "}
++              <ExternalLink
++                href={PLUTUS_SOURCE_URL}
++                className="hover:text-foreground underline underline-offset-4"
++              >
++                Source code
++              </ExternalLink>
++            </p>
+             <div className="flex flex-wrap items-center gap-2">
+-              {!isMobile && (
+-                <Button size="sm" onClick={handleCheckForUpdates} disabled={isCheckingUpdate}>
+-                  {t("settings:about_check_update_button")}
+-                </Button>
+-              )}
+               <ExternalLink
+-                href="https://wealthfolio.app"
++                href={PLUTUS_WEBSITE_URL}
+                 className={cn(
+                   buttonVariants({ variant: "outline", size: "sm" }),
+                   "inline-flex items-center gap-2",
+@@ -111,7 +127,7 @@ export default function AboutSettingsPage() {
+                 {t("settings:about_website_button")}
+               </ExternalLink>
+               <ExternalLink
+-                href="https://wealthfolio.app/docs/introduction/"
++                href={PLUTUS_DOCS_URL}
+                 className={cn(
+                   buttonVariants({ variant: "outline", size: "sm" }),
+                   "inline-flex items-center gap-2",
+@@ -121,7 +137,7 @@ export default function AboutSettingsPage() {
+                 {t("settings:about_docs_button")}
+               </ExternalLink>
+               <ExternalLink
+-                href="https://github.com/wealthfolio/wealthfolio"
++                href={PLUTUS_SOURCE_URL}
+                 className={cn(
+                   buttonVariants({ variant: "outline", size: "sm" }),
+                   "inline-flex items-center gap-2",
+@@ -195,11 +211,11 @@ export default function AboutSettingsPage() {
+           <div className="space-y-4">
+             <p className="text-muted-foreground text-sm">
+               {t("settings:about_support_message")}{" "}
+-              <span className="font-mono font-semibold select-all">support@wealthfolio.app</span>
++              <span className="font-mono font-semibold select-all">{PLUTUS_SUPPORT_EMAIL}</span>
+             </p>
+             <div className="flex flex-wrap items-center gap-2">
+               <ExternalLink
+-                href="mailto:support@wealthfolio.app"
++                href={`mailto:${PLUTUS_SUPPORT_EMAIL}`}
+                 className={cn(
+                   buttonVariants({ variant: "outline", size: "sm" }),
+                   "inline-flex items-center gap-2",
+@@ -209,7 +225,7 @@ export default function AboutSettingsPage() {
+                 {t("settings:about_email_button")}
+               </ExternalLink>
+               <ExternalLink
+-                href="https://github.com/wealthfolio/wealthfolio/issues"
++                href={PLUTUS_ISSUES_URL}
+                 className={cn(
+                   buttonVariants({ variant: "outline", size: "sm" }),
+                   "inline-flex items-center gap-2",
+@@ -224,21 +240,21 @@ export default function AboutSettingsPage() {
+ 
+             <p className="text-muted-foreground text-sm">
+               <ExternalLink
+-                href="https://wealthfolio.app/legal/privacy-policy"
++                href={PLUTUS_PRIVACY_URL}
+                 className="hover:text-foreground underline underline-offset-4"
+               >
+                 {t("settings:about_privacy_policy")}
+               </ExternalLink>
+               <span className="mx-2">•</span>
+               <ExternalLink
+-                href="https://wealthfolio.app/legal/terms-of-use"
++                href={PLUTUS_TERMS_URL}
+                 className="hover:text-foreground underline underline-offset-4"
+               >
+                 {t("settings:about_terms_of_use")}
+               </ExternalLink>
+               <span className="mx-2">•</span>
+               <ExternalLink
+-                href="https://wealthfolio.app"
++                href={PLUTUS_WEBSITE_URL}
+                 className="hover:text-foreground underline underline-offset-4"
+               >
+                 {t("settings:about_website_button")}
+diff --git a/apps/frontend/src/plutus-brand.ts b/apps/frontend/src/plutus-brand.ts
+new file mode 100644
+index 0000000..129a2a6
+--- /dev/null
++++ b/apps/frontend/src/plutus-brand.ts
+@@ -0,0 +1,11 @@
++// Plutus: the name and every address shown in place of upstream's (Gaia RFC-013 §11).
++// The only place they are written; about-page.tsx, app-sidebar.tsx and login-page.tsx use them.
++export const PLUTUS_NAME = "Plutus";
++export const PLUTUS_WEBSITE_URL = "https://clio-5dp.pages.dev/";
++export const PLUTUS_DOCS_URL = "https://clio-5dp.pages.dev/docs/plutus";
++export const PLUTUS_PRIVACY_URL = "https://clio-5dp.pages.dev/privacy";
++export const PLUTUS_TERMS_URL = "https://clio-5dp.pages.dev/terms";
++export const PLUTUS_SOURCE_URL = "https://github.com/junpang10/plutus";
++export const PLUTUS_ISSUES_URL = "https://github.com/junpang10/plutus/issues";
++export const PLUTUS_SUPPORT_EMAIL = "junpang.apps@gmail.com";
++export const UPSTREAM_WEBSITE_URL = "https://wealthfolio.app";
